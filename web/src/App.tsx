@@ -4,6 +4,7 @@ import { supabase } from './supabase'
 import Login from './Login'
 import Products from './Products'
 import Scenarios from './Scenarios'
+import Planning from './Planning'
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -28,6 +29,7 @@ export default function App() {
       <p>Angemeldet als {session.user.email}</p>
       <button onClick={() => supabase.auth.signOut()}>Abmelden</button>
       <Scenarios selectedId={scenarioId} onSelect={setScenarioId} />
+      {scenarioId && <Planning scenarioId={scenarioId} />}
       <Products />
     </div>
   )

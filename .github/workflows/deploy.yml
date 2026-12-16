@@ -10,6 +10,8 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
+- run: npm test
+  working-directory: web
   build:
     runs-on: ubuntu-latest
     steps:

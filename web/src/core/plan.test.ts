@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest'
+import { firstShortage, nextMonths, projectStock } from './plan'
+
+describe('projectStock', () => {
+  it('schreibt den Bestand fort, wenn Bestand reicht', () => {
+    const r = projectStock(100, [
+      { month: '2027-01-01', demand: 30, production: 0 },
+      { month: '2027-02-01', demand: 30, production: 0 },
+      { month: '2027-03-01', demand: 30, production: 0 },
+    ])
+    expect(r.map((x) => x.closingStock)).toEqual([70, 40, 10])
+    expect(r.every((x) => x.status === 'ok')).toBe(true)
+  })
+
+  it('meldet einen Engpass, wenn der Bestand negativ wird', () => {
+    const r = projectStock(0, [{ month: '2027-01-01', demand: 80, production: 50 }])
+    expect(r[0].closingStock).toBe(-30)
+    expect(r[0].status).toBe('shortage')
+  })
+
+  it('nimmt einen Rückstand in den Folgemonat mit', () => {
+    const r = projectStock(0, [
+      { month: '2027-01-01', demand: 80, production: 50 },
+      { month: '2027-02-01', demand: 0, production: 50 },
+    ])
+    expect(r[1].openingStock).toBe(-30)
+    expect(r[1].closingStock).toBe(20)
+    expect(r[1].status).toBe('ok')
+  })
+
+  it('sortiert die Monate selbst', () => {
+    const r = projectStock(10, [
+      { month: '2027-02-01', demand: 5, production: 0 },
+      { month: '2027-01-01', demand: 5, production: 0 },
+    ])
+    expect(r.map((x) => x.month)).toEqual(['2027-01-01', '2027-02-01'])
+    expect(r[1].closingStock).toBe(0)
+  })
+
+  it('liefert bei leerer Eingabe eine leere Liste', () => {
+    expect(projectStock(50, [])).toEqual([])
+  })
+})
+
+describe('nextMonths', () => {
+  it('läuft über den Jahreswechsel', () => {
+    expect(nextMonths(3, new Date(2026, 11, 16))).toEqual([
+      '2026-12-01',
+      '2027-01-01',
+      '2027-02-01',
+    ])
+  })
+})
+
+describe('firstShortage', () => {
+  it('liefert den ersten Engpassmonat oder null', () => {
+    const r = projectStock(0, [
+      { month: '2027-01-01', demand: 0, production: 10 },
+      { month: '2027-02-01', demand: 30, production: 0 },
+    ])
+    expect(firstShortage(r)).toBe('2027-02-01')
+    expect(firstShortage(projectStock(10, []))).toBeNull()
+  })
+})
