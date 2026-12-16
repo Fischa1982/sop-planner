@@ -1,15 +1,29 @@
 import { useEffect, useState } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { supabase } from './supabase'
+import Login from './Login'
 
 export default function App() {
-  const [status, setStatus] = useState('prüfe...')
+  const [session, setSession] = useState<Session | null>(null)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetch(`${import.meta.env.VITE_SUPABASE_URL}/auth/v1/health`, {
-      headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY },
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session)
+      setLoading(false)
     })
-      .then((r) => setStatus(r.ok ? 'Supabase verbunden' : 'Fehler: ' + r.status))
-      .catch(() => setStatus('Keine Verbindung'))
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => setSession(s))
+    return () => sub.subscription.unsubscribe()
   }, [])
 
-  return <h1>S&OP Planner: {status}</h1>
+  if (loading) return <p>Lädt...</p>
+  if (!session) return <Login />
+
+  return (
+    <div>
+      <h1>S&OP Planner</h1>
+      <p>Angemeldet als {session.user.email}</p>
+      <button onClick={() => supabase.auth.signOut()}>Abmelden</button>
+    </div>
+  )
 }
