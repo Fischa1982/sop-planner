@@ -3,10 +3,12 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import Login from './Login'
 import Products from './Products'
+import Scenarios from './Scenarios'
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
+  const [scenarioId, setScenarioId] = useState<string | null>(null)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -25,6 +27,7 @@ export default function App() {
       <h1>S&OP Planner</h1>
       <p>Angemeldet als {session.user.email}</p>
       <button onClick={() => supabase.auth.signOut()}>Abmelden</button>
+      <Scenarios selectedId={scenarioId} onSelect={setScenarioId} />
       <Products />
     </div>
   )
