@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import Login from './Login'
+import Products from './Products'
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -19,11 +20,12 @@ export default function App() {
   if (loading) return <p>Lädt...</p>
   if (!session) return <Login />
 
-  return (
+    return (
     <div>
       <h1>S&OP Planner</h1>
       <p>Angemeldet als {session.user.email}</p>
       <button onClick={() => supabase.auth.signOut()}>Abmelden</button>
+      <Products />
     </div>
   )
 }
