@@ -1,10 +1,11 @@
-name: Supabase Migrations
 on:
+  pull_request:
+    paths: ['supabase/migrations/**']
   push:
     branches: [main]
-    paths:
-      - 'supabase/migrations/**'
+    paths: ['supabase/migrations/**']
   workflow_dispatch:
+
 jobs:
   migrate:
     runs-on: ubuntu-latest
@@ -17,5 +18,9 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: latest
-      - run: supabase link --project-ref abmtdzmvtcvorvoxcqvm
-      - run: supabase db push --remote 
+      - run: supabase link --project-ref $PROJECT_ID
+      - name: Dry run
+        run: supabase db push --remote --dry-run
+      - name: Apply migrations
+        if: github.event_name != 'pull_request'
+        run: supabase db push --remote --yes
