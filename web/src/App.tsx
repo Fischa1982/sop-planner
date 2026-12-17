@@ -56,7 +56,7 @@ export default function App() {
     setScenarioId((cur) => selectId ?? (list.some((s) => s.id === cur) ? cur : (list[0]?.id ?? null)))
   }
 
-    async function createScenario(name: string, copyFromId: string | null): Promise<string> {
+  async function createScenario(name: string, copyFromId: string | null): Promise<string> {
     if (!name) return 'Bitte einen Namen eingeben.'
     const { data, error } = await supabase.rpc('create_scenario', {
       p_name: name,
@@ -67,4 +67,102 @@ export default function App() {
     setPage('demand')
     return ''
   }
+
+  if (loading) return <p>Lädt...</p>
+  if (!session) return <Login />
+
+  const current = scenarios[0]
+  const selected = scenarios.find((s) => s.id === scenarioId)
+  const readOnly = !!selected && selected.id !== current?.id
+
+  return (
+    <div>
+      <header style={{ borderBottom: '1px solid #888', marginBottom: 16, paddingBottom: 8 }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 8,
+          }}
+        >
+          <strong style={{ fontSize: 20, cursor: 'pointer' }} onClick={() => setPage('overview')}>
+            S&OP Planner
+          </strong>
+          <span>
+            {session.user.email} <button onClick={() => supabase.auth.signOut()}>Abmelden</button>
+          </span>
+        </div>
+
+        <nav style={{ marginTop: 8 }}>
+          {NAV.map(([id, text]) => (
+            <button
+              key={id}
+              onClick={() => setPage(id)}
+              disabled={page === id}
+              style={{ marginRight: 4 }}
+            >
+              {text}
+            </button>
+          ))}
+        </nav>
+
+        {SCENARIO_PAGES.includes(page) && selected && (
+          <p>
+            Szenario:{' '}
+            <select value={selected.id} onChange={(e) => setScenarioId(e.target.value)}>
+              {scenarios.map((s, i) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                  {i === 0 ? ' (aktuell)' : ''}
+                </option>
+              ))}
+            </select>{' '}
+            <strong>{readOnly ? 'Archiv, nur lesen' : 'bearbeitbar'}</strong>
+          </p>
+        )}
+      </header>
+
+      {error && <p>{error}</p>}
+
+      {page === 'overview' && (
+        <Overview
+          scenarios={scenarios}
+          onOpen={(id) => {
+            setScenarioId(id)
+            setPage('demand')
+          }}
+          onCreate={createScenario}
+        />
+      )}
+
+      {page === 'products' && <Products />}
+
+      {page === 'finance' && (
+        <div>
+          <h2>Finance</h2>
+          <p>Kommt später: Preise, Kosten, Deckungsbeitrag und Cashflow.</p>
+        </div>
+      )}
+
+      {SCENARIO_PAGES.includes(page) && !scenarioId && (
+        <p>Lege zuerst auf der Übersicht ein Szenario an.</p>
+      )}
+      {scenarioId && page === 'demand' && (
+        <DisciplineView scenarioId={scenarioId} discipline="demand" title="Bedarf" readOnly={readOnly} />
+      )}
+      {scenarioId && page === 'production' && (
+        <DisciplineView
+          scenarioId={scenarioId}
+          discipline="production"
+          title="Produktion"
+          readOnly={readOnly}
+        />
+      )}
+      {scenarioId && page === 'inventory' && (
+        <Inventory scenarioId={scenarioId} readOnly={readOnly} />
+      )}
+    </div>
+  )
 }
