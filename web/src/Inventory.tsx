@@ -1,95 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
-import { supabase } from './supabase'
-import { nextMonths, projectStock } from './core/plan'
-import type { MonthResult } from './core/plan'
-import { key, label, STYLE } from './shared'
+import { MONTHS, usePlanData } from './usePlanData'
+import { label, STYLE } from './shared'
 
-type Product = {
-  id: string
-  number: string
-  name: string
-  unit: string
-  opening_stock: number
-  min_stock: number
-  max_stock: number | null
-}
-
-type Field = 'opening_stock' | 'min_stock' | 'max_stock'
-
-const MONTHS = nextMonths(12)
-
-export default function Inventory({ scenarioId }: { scenarioId: string }) {
-  const [products, setProducts] = useState<Product[]>([])
-  const [values, setValues] = useState<Record<string, number>>({})
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    async function load() {
-      setError('')
-      const [prod, plan] = await Promise.all([
-        supabase
-          .from('products')
-          .select('id, number, name, unit, opening_stock, min_stock, max_stock')
-          .eq('type', 'finished_good')
-          .order('number'),
-        supabase
-          .from('plan_entries')
-          .select('product_id, month, discipline, quantity')
-          .eq('scenario_id', scenarioId),
-      ])
-      if (prod.error) {
-        setError(prod.error.message)
-        return
-      }
-      if (plan.error) {
-        setError(plan.error.message)
-        return
-      }
-      setProducts(
-        (prod.data ?? []).map((p) => ({
-          ...p,
-          opening_stock: Number(p.opening_stock),
-          min_stock: Number(p.min_stock),
-          max_stock: p.max_stock === null ? null : Number(p.max_stock),
-        })),
-      )
-      const v: Record<string, number> = {}
-      for (const e of plan.data ?? []) {
-        v[key(e.product_id, e.month, e.discipline)] = Number(e.quantity)
-      }
-      setValues(v)
-    }
-    load()
-  }, [scenarioId])
-
-  const results = useMemo(() => {
-    const r: Record<string, MonthResult[]> = {}
-    for (const p of products) {
-      r[p.id] = projectStock(
-        p.opening_stock,
-        MONTHS.map((m) => ({
-          month: m,
-          demand: values[key(p.id, m, 'demand')] ?? 0,
-          production: values[key(p.id, m, 'production')] ?? 0,
-        })),
-        { min: p.min_stock, max: p.max_stock },
-      )
-    }
-    return r
-  }, [products, values])
-
-  function setParam(id: string, field: Field, value: number | null) {
-    setProducts(products.map((p) => (p.id === id ? { ...p, [field]: value } : p)))
-  }
-
-  async function saveParam(id: string, field: Field, value: number | null) {
-    setError('')
-    const { error } = await supabase
-      .from('products')
-      .update({ [field]: value })
-      .eq('id', id)
-    if (error) setError(error.message)
-  }
+export default function Inventory({
+  scenarioId,
+  readOnly = false,
+}: {
+  scenarioId: string
+  readOnly?: boolean
+}) {
+  const { products, results, error, setParam, saveParam } = usePlanData(scenarioId)
 
   return (
     <div>
@@ -100,7 +19,7 @@ export default function Inventory({ scenarioId }: { scenarioId: string }) {
         <p>Noch keine Fertigprodukte angelegt.</p>
       ) : (
         <>
-          <h3>Parameter</h3>
+          <h3>Parameter dieses Szenarios</h3>
           <table>
             <thead>
               <tr>
@@ -121,6 +40,7 @@ export default function Inventory({ scenarioId }: { scenarioId: string }) {
                       type="number"
                       min="0"
                       style={{ width: 90 }}
+                      disabled={readOnly}
                       value={p.opening_stock}
                       onChange={(e) => setParam(p.id, 'opening_stock', Number(e.target.value))}
                       onBlur={(e) => saveParam(p.id, 'opening_stock', Number(e.target.value) || 0)}
@@ -131,6 +51,7 @@ export default function Inventory({ scenarioId }: { scenarioId: string }) {
                       type="number"
                       min="0"
                       style={{ width: 90 }}
+                      disabled={readOnly}
                       value={p.min_stock}
                       onChange={(e) => setParam(p.id, 'min_stock', Number(e.target.value))}
                       onBlur={(e) => saveParam(p.id, 'min_stock', Number(e.target.value) || 0)}
@@ -142,6 +63,7 @@ export default function Inventory({ scenarioId }: { scenarioId: string }) {
                       min="0"
                       style={{ width: 90 }}
                       placeholder="unbegrenzt"
+                      disabled={readOnly}
                       value={p.max_stock ?? ''}
                       onChange={(e) =>
                         setParam(p.id, 'max_stock', e.target.value === '' ? null : Number(e.target.value))

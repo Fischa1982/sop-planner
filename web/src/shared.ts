@@ -16,3 +16,10 @@ export const STYLE: Record<Status, { background: string; color: string }> = {
   below_min: { background: '#fed7aa', color: '#9a3412' },
   overstock: { background: '#fef08a', color: '#854d0e' },
 }
+
+export type Scenario = {
+  id: string
+  name: string
+  description: string | null
+  created_at: string
+}
