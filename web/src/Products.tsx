@@ -8,6 +8,8 @@ type Product = {
   type: 'finished_good' | 'assembly' | 'raw_material'
   unit: string
   opening_stock: number
+  min_stock: number
+  max_stock: number | null
 }
 
 const TYPE_LABELS: Record<Product['type'], string> = {
@@ -22,6 +24,8 @@ const emptyForm = {
   type: 'finished_good',
   unit: 'Stück',
   opening_stock: 0,
+  min_stock: 0,
+  max_stock: '',
 }
 
 export default function Products() {
@@ -46,7 +50,12 @@ export default function Products() {
     setError('')
     const { error } = await supabase
       .from('products')
-      .insert({ ...form, opening_stock: Number(form.opening_stock) })
+      .insert({
+        ...form,
+        opening_stock: Number(form.opening_stock),
+        min_stock: Number(form.min_stock),
+        max_stock: form.max_stock === '' ? null : Number(form.max_stock),
+    })
     if (error) {
       setError(error.message)
     } else {
@@ -98,6 +107,20 @@ export default function Products() {
           value={form.opening_stock}
           onChange={(e) => setForm({ ...form, opening_stock: Number(e.target.value) })}
         />
+        <input
+          type="number"
+          min="0"
+          placeholder="Mindestbestand"
+          value={form.min_stock}
+          onChange={(e) => setForm({ ...form, min_stock: Number(e.target.value) })}
+        />
+        <input
+          type="number"
+          min="0"
+          placeholder="Maximalbestand (leer = unbegrenzt)"
+          value={form.max_stock}
+          onChange={(e) => setForm({ ...form, max_stock: e.target.value })}
+        />
         <button onClick={add} disabled={!form.number || !form.name}>
           Anlegen
         </button>
@@ -106,7 +129,7 @@ export default function Products() {
       <table>
         <thead>
           <tr>
-            <th>Nummer</th><th>Name</th><th>Typ</th><th>Einheit</th><th>Anfangsbestand</th><th></th>
+            <th>Nummer</th><th>Name</th><th>Typ</th><th>Einheit</th><th>Anfangsbestand</th><th>Min</th><th>Max</th><th></th>
           </tr>
         </thead>
         <tbody>
@@ -117,6 +140,8 @@ export default function Products() {
               <td>{TYPE_LABELS[p.type]}</td>
               <td>{p.unit}</td>
               <td>{p.opening_stock}</td>
+              <td>{p.min_stock}</td>
+              <td>{p.max_stock ?? '-'}</td>
               <td><button onClick={() => remove(p.id)}>Löschen</button></td>
             </tr>
           ))}

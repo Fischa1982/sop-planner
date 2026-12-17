@@ -9,6 +9,8 @@ type Product = {
   name: string
   unit: string
   opening_stock: number
+  min_stock: number
+  max_stock: number | null
 }
 
 const MONTHS = nextMonths(12)
@@ -22,8 +24,22 @@ const label = (month: string) =>
     timeZone: 'UTC',
   })
 
-const RED = { background: '#fecaca', color: '#991b1b' }
 const GREEN = { background: '#dcfce7', color: '#166534' }
+const RED = { background: '#fecaca', color: '#991b1b' }
+
+const STYLE: Record<MonthResult['status'], { background: string; color: string }> = {
+  ok: GREEN,
+  shortage: RED,
+  below_min: { background: '#fed7aa', color: '#9a3412' },
+  overstock: { background: '#fef08a', color: '#854d0e' },
+}
+
+const HINT: Record<MonthResult['status'], string> = {
+  ok: '',
+  shortage: 'Engpass ab',
+  below_min: 'Unter Min ab',
+  overstock: 'Über Max ab',
+}
 
 export default function Planning({ scenarioId }: { scenarioId: string }) {
   const [products, setProducts] = useState<Product[]>([])
@@ -36,7 +52,7 @@ export default function Planning({ scenarioId }: { scenarioId: string }) {
       const [prod, plan] = await Promise.all([
         supabase
           .from('products')
-          .select('id, number, name, unit, opening_stock')
+          .select('id, number, name, unit, opening_stock, min_stock, max_stock')
           .eq('type', 'finished_good')
           .order('number'),
         supabase
@@ -53,7 +69,12 @@ export default function Planning({ scenarioId }: { scenarioId: string }) {
         return
       }
       setProducts(
-        (prod.data ?? []).map((p) => ({ ...p, opening_stock: Number(p.opening_stock) })),
+        (prod.data ?? []).map((p) => ({
+          ...p,
+          opening_stock: Number(p.opening_stock),
+          min_stock: Number(p.min_stock),
+          max_stock: p.max_stock === null ? null : Number(p.max_stock),
+        })),
       )
       const v: Record<string, number> = {}
       for (const e of plan.data ?? []) {
@@ -74,6 +95,7 @@ export default function Planning({ scenarioId }: { scenarioId: string }) {
           demand: values[key(p.id, m, 'demand')] ?? 0,
           production: values[key(p.id, m, 'production')] ?? 0,
         })),
+        { min: p.min_stock, max: p.max_stock },
       )
     }
     return r
@@ -107,6 +129,19 @@ export default function Planning({ scenarioId }: { scenarioId: string }) {
   }
 
   const shortageCount = products.filter((p) => firstShortage(results[p.id] ?? [])).length
+  const warningCount = products.filter((p) =>
+    (results[p.id] ?? []).some((r) => r.status === 'below_min' || r.status === 'overstock'),
+  ).length
+
+  const banner =
+    shortageCount > 0
+      ? { style: RED, text: `⚠ ${shortageCount} von ${products.length} Produkten mit Engpass` }
+      : warningCount > 0
+        ? {
+            style: STYLE.below_min,
+            text: `⚠ ${warningCount} von ${products.length} Produkten außerhalb von Min/Max`,
+          }
+        : { style: GREEN, text: '✓ Kein Engpass' }
 
   return (
     <div>
@@ -116,23 +151,29 @@ export default function Planning({ scenarioId }: { scenarioId: string }) {
       {products.length === 0 ? (
         <p>Noch keine Fertigprodukte angelegt.</p>
       ) : (
-        <p style={{ ...(shortageCount > 0 ? RED : GREEN), padding: 8, fontWeight: 'bold' }}>
-          {shortageCount > 0
-            ? `⚠ ${shortageCount} von ${products.length} Produkten mit Engpass`
-            : '✓ Kein Engpass'}
-        </p>
+        <>
+          <p style={{ ...banner.style, padding: 8, fontWeight: 'bold' }}>{banner.text}</p>
+          <p>Rot: Rückstand, Orange: unter Min, Gelb: über Max, Grün: im Korridor</p>
+        </>
       )}
 
       {products.map((p) => {
         const res = results[p.id] ?? []
-        const first = firstShortage(res)
+        const firstRed = firstShortage(res)
+        const issue = res.find((r) => r.status !== 'ok')
+        const worst = firstRed
+          ? { status: 'shortage' as const, month: firstRed }
+          : issue
+            ? { status: issue.status, month: issue.month }
+            : null
+
         return (
           <div key={p.id} style={{ marginBottom: 24 }}>
             <h3>
               {p.number} {p.name} ({p.unit})
-              {first && (
-                <span style={{ color: '#991b1b', marginLeft: 12 }}>
-                  ⚠ Engpass ab {label(first)}
+              {worst && (
+                <span style={{ color: STYLE[worst.status].color, marginLeft: 12 }}>
+                  ⚠ {HINT[worst.status]} {label(worst.month)}
                 </span>
               )}
             </h3>
@@ -142,7 +183,7 @@ export default function Planning({ scenarioId }: { scenarioId: string }) {
                   <tr>
                     <th></th>
                     {res.map((r) => (
-                      <th key={r.month} style={r.status === 'shortage' ? RED : undefined}>
+                      <th key={r.month} style={r.status === 'ok' ? undefined : STYLE[r.status]}>
                         {label(r.month)}
                       </th>
                     ))}
@@ -177,13 +218,7 @@ export default function Planning({ scenarioId }: { scenarioId: string }) {
                       <b>Endbestand</b>
                     </td>
                     {res.map((r) => (
-                      <td
-                        key={r.month}
-                        style={{
-                          ...(r.status === 'shortage' ? RED : GREEN),
-                          fontWeight: 'bold',
-                        }}
-                      >
+                      <td key={r.month} style={{ ...STYLE[r.status], fontWeight: 'bold' }}>
                         {r.closingStock}
                       </td>
                     ))}

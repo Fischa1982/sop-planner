@@ -40,6 +40,27 @@ describe('projectStock', () => {
   it('liefert bei leerer Eingabe eine leere Liste', () => {
     expect(projectStock(50, [])).toEqual([])
   })
+
+    it('meldet Unterschreitung des Mindestbestands', () => {
+    const r = projectStock(50, [{ month: '2027-01-01', demand: 30, production: 0 }], { min: 40, max: null })
+    expect(r[0].closingStock).toBe(20)
+    expect(r[0].status).toBe('below_min')
+  })
+
+  it('meldet Überbestand', () => {
+    const r = projectStock(50, [{ month: '2027-01-01', demand: 0, production: 100 }], { min: 0, max: 120 })
+    expect(r[0].status).toBe('overstock')
+  })
+
+  it('Rückstand hat Vorrang vor dem Mindestbestand', () => {
+    const r = projectStock(0, [{ month: '2027-01-01', demand: 5, production: 0 }], { min: 40, max: null })
+    expect(r[0].status).toBe('shortage')
+  })
+
+  it('kennt ohne Maximum keinen Überbestand', () => {
+    const r = projectStock(0, [{ month: '2027-01-01', demand: 0, production: 100000 }])
+    expect(r[0].status).toBe('ok')
+  })
 })
 
 describe('nextMonths', () => {

@@ -7,13 +7,23 @@ export type MonthPlan = {
 export type MonthResult = MonthPlan & {
   openingStock: number
   closingStock: number
-  status: 'ok' | 'shortage'
+  status: Status
+}
+
+export type Status = 'ok' | 'shortage' | 'below_min' | 'overstock'
+export type StockLimits = { min: number; max: number | null }
+
+function statusOf(closing: number, limits: StockLimits): Status {
+  if (closing < 0) return 'shortage'
+  if (closing < limits.min) return 'below_min'
+  if (limits.max !== null && closing > limits.max) return 'overstock'
+  return 'ok'
 }
 
 // Bestandsfortschreibung für ein Produkt.
 // Endbestand = Anfangsbestand + Produktion - Nachfrage.
 // Negativer Bestand gilt als Rückstand und wird in den nächsten Monat mitgenommen.
-export function projectStock(openingStock: number, months: MonthPlan[]): MonthResult[] {
+export function projectStock(openingStock: number, months: MonthPlan[], limits: StockLimits = { min: 0, max: null },): MonthResult[] {
   const sorted = [...months].sort((a, b) => a.month.localeCompare(b.month))
   const results: MonthResult[] = []
   let stock = openingStock
@@ -24,7 +34,7 @@ export function projectStock(openingStock: number, months: MonthPlan[]): MonthRe
       ...m,
       openingStock: stock,
       closingStock: closing,
-      status: closing < 0 ? 'shortage' : 'ok',
+      status: statusOf(closing, limits),
     })
     stock = closing
   }
