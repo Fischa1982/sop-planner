@@ -60,3 +60,34 @@ export function nextMonths(count: number, from: Date = new Date()): string[] {
 export function firstShortage(results: MonthResult[]): string | null {
   return results.find((r) => r.status === 'shortage')?.month ?? null
 }
+
+export type ConflictKind = 'shortage' | 'below_min' | 'overstock'
+
+export type Conflict = {
+  kind: ConflictKind
+  firstMonth: string
+  months: number
+  worstGap: number
+}
+
+// Fasst die Konflikte eines Produkts nach Art zusammen.
+export function detectConflicts(results: MonthResult[], limits: StockLimits): Conflict[] {
+  const kinds: ConflictKind[] = ['shortage', 'below_min', 'overstock']
+  const out: Conflict[] = []
+  for (const kind of kinds) {
+    const hits = results.filter((r) => r.status === kind)
+    if (hits.length === 0) continue
+    const gaps = hits.map((r) => {
+      if (kind === 'shortage') return -r.closingStock
+      if (kind === 'below_min') return limits.min - r.closingStock
+      return r.closingStock - (limits.max ?? 0)
+    })
+    out.push({
+      kind,
+      firstMonth: hits[0].month,
+      months: hits.length,
+      worstGap: Math.max(...gaps),
+    })
+  }
+  return out
+}

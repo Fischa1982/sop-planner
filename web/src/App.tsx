@@ -7,11 +7,13 @@ import Overview from './Overview'
 import Products from './Products'
 import DisciplineView from './DisciplineView'
 import Inventory from './Inventory'
+import ScenarioOverview from './ScenarioOverview'
 
-type Page = 'overview' | 'products' | 'demand' | 'production' | 'inventory' | 'finance'
+type Page = 'overview' | 'scenario' | 'products' | 'demand' | 'production' | 'inventory' | 'finance'
 
 const NAV: [Page, string][] = [
   ['overview', 'Übersicht'],
+  ['scenario', 'Szenario'],
   ['products', 'Produkte'],
   ['demand', 'Bedarf'],
   ['production', 'Produktion'],
@@ -19,7 +21,7 @@ const NAV: [Page, string][] = [
   ['finance', 'Finance'],
 ]
 
-const SCENARIO_PAGES: Page[] = ['demand', 'production', 'inventory']
+const SCENARIO_PAGES: Page[] = ['scenario', 'demand', 'production', 'inventory']
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -64,7 +66,7 @@ export default function App() {
     })
     if (error) return error.message
     await loadScenarios(data as string)
-    setPage('demand')
+    setPage('scenario')
     return ''
   }
 
@@ -131,7 +133,7 @@ export default function App() {
           scenarios={scenarios}
           onOpen={(id) => {
             setScenarioId(id)
-            setPage('demand')
+            setPage('scenario')
           }}
           onCreate={createScenario}
         />
@@ -148,6 +150,14 @@ export default function App() {
 
       {SCENARIO_PAGES.includes(page) && !scenarioId && (
         <p>Lege zuerst auf der Übersicht ein Szenario an.</p>
+      )}
+      {scenarioId && selected && page === 'scenario' && (
+        <ScenarioOverview
+          scenarioId={scenarioId}
+          scenarioName={selected.name}
+          isCurrent={!readOnly}
+          onNavigate={setPage}
+        />
       )}
       {scenarioId && page === 'demand' && (
         <DisciplineView scenarioId={scenarioId} discipline="demand" title="Bedarf" readOnly={readOnly} />

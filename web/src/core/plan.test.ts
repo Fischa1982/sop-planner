@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { firstShortage, nextMonths, projectStock } from './plan'
+import { detectConflicts, firstShortage, nextMonths, projectStock } from './plan'
 
 describe('projectStock', () => {
   it('schreibt den Bestand fort, wenn Bestand reicht', () => {
@@ -81,5 +81,31 @@ describe('firstShortage', () => {
     ])
     expect(firstShortage(r)).toBe('2027-02-01')
     expect(firstShortage(projectStock(10, []))).toBeNull()
+  })
+})
+
+describe('detectConflicts', () => {
+  it('liefert keine Konflikte bei einem sauberen Plan', () => {
+    const limits = { min: 0, max: null }
+    const r = projectStock(100, [{ month: '2027-01-01', demand: 10, production: 0 }], limits)
+    expect(detectConflicts(r, limits)).toEqual([])
+  })
+
+  it('fasst Monate pro Konfliktart zusammen und nennt die größte Abweichung', () => {
+    const limits = { min: 40, max: 120 }
+    const r = projectStock(
+      50,
+      [
+        { month: '2027-01-01', demand: 30, production: 0 },
+        { month: '2027-02-01', demand: 0, production: 200 },
+        { month: '2027-03-01', demand: 300, production: 0 },
+      ],
+      limits,
+    )
+    expect(detectConflicts(r, limits)).toEqual([
+      { kind: 'shortage', firstMonth: '2027-03-01', months: 1, worstGap: 80 },
+      { kind: 'below_min', firstMonth: '2027-01-01', months: 1, worstGap: 20 },
+      { kind: 'overstock', firstMonth: '2027-02-01', months: 1, worstGap: 100 },
+    ])
   })
 })
